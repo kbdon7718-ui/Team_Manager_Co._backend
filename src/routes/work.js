@@ -3,17 +3,23 @@ const { getDb } = require('../db');
 
 const router = express.Router();
 
- function toIsoLocalDateTime(sqliteDateTime) {
+ function toIsoUtcDateTime(sqliteDateTime) {
    if (!sqliteDateTime || typeof sqliteDateTime !== 'string') return sqliteDateTime;
-   return sqliteDateTime.includes('T') ? sqliteDateTime : sqliteDateTime.replace(' ', 'T');
+
+   const withT = sqliteDateTime.includes('T') ? sqliteDateTime : sqliteDateTime.replace(' ', 'T');
+   if (/[zZ]$/.test(withT) || /[+-]\d\d:\d\d$/.test(withT) || /[+-]\d\d\d\d$/.test(withT)) {
+     return withT;
+   }
+
+   return `${withT}Z`;
  }
 
  function normalizeSession(session) {
    if (!session) return session;
    return {
      ...session,
-     start_time: toIsoLocalDateTime(session.start_time),
-     end_time: toIsoLocalDateTime(session.end_time)
+     start_time: toIsoUtcDateTime(session.start_time),
+     end_time: toIsoUtcDateTime(session.end_time)
    };
  }
 
@@ -62,7 +68,7 @@ router.post('/start', async (req, res, next) => {
       // The partial unique index guarantees no overlap per user.
       const result = await db.run(
         `INSERT INTO work_sessions (user_id, start_time, session_date)
-         VALUES (?, datetime('now','localtime'), date('now','localtime'))`,
+         VALUES (?, datetime('now'), date('now'))`,
         userId
       );
 
@@ -108,8 +114,8 @@ router.post('/end', async (req, res, next) => {
     // Compute minutes in SQL to keep backend authoritative.
     await db.run(
       `UPDATE work_sessions
-       SET end_time = datetime('now','localtime'),
-           total_minutes = CAST((strftime('%s', datetime('now','localtime')) - strftime('%s', start_time)) / 60 AS INTEGER)
+       SET end_time = datetime('now'),
+           total_minutes = CAST((strftime('%s', datetime('now')) - strftime('%s', start_time)) / 60 AS INTEGER)
        WHERE id = ? AND end_time IS NULL`,
       activeSession.id
     );
