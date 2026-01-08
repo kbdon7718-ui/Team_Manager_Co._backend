@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: team-time-tracker-api
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    rootDir: backend
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 8080
+      - key: CORS_ORIGIN
+        sync: false
+      - key: DB_FILE
+        value: ./data/app.db
+    disk:
+      name: app-data
+      mountPath: /opt/render/project/src/backend/data
+      sizeGB: 1
